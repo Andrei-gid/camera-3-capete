@@ -197,23 +197,30 @@ const SpecCard = ({ c }: { c: Card }) => {
   );
 };
 
-// Auto-tracking: a person walks along the road, the rotating head (only the head — the top lens is fixed)
-// turns after them in 3D, its view cone stays on them, the pan angle is read out live.
-// 3-head camera: only the centre head tracks; the side heads keep watching left and right.
-const CAM_BODY = "/products/cam3-track-body.webp"; // whole camera without the centre head
-// centre PTZ head as a real 3D cylinder (front photo wrapped + back side), same as in the "Vezi diferența" block
-const HEAD_FRONT = "/products/cam3-h-c-front-op.webp";
-const HEAD_BACK = "/products/cam3-h-c-back-op.webp";
-const HEAD_MASK = "/products/cam3-h-c.webp";
+// Auto-tracking with all three motorised heads, one at a time:
+// pass 1 — the centre head follows the walking person with its beam, pass 2 — the right head,
+// pass 3 — the left head; the idle heads ease back to the front. PAN shows the active head's angle.
+const CAM_BODY = "/products/cam3-body3.webp"; // whole camera without any of the three heads
+// heads as real 3D cylinders (front photo wrapped + back side), same as in the "Vezi diferența" block.
+// box = [left, top, width, height] in % of the body picture; lens = lens point in scene units (500 × 400)
+const TR_HEADS = [
+  { k: "c", name: "Centru", src: "/products/cam3-h-c.webp", back: "/products/cam3-h-c-back-op.webp", box: [32.14, 61.11, 34.71, 38.98], lens: [250, 163] },
+  { k: "r", name: "Dreapta", src: "/products/cam3-h-r.webp", back: "/products/cam3-h-r-back-op.webp", box: [68.2, 54.5, 31.86, 27.78], lens: [328, 142] },
+  { k: "l", name: "Stânga", src: "/products/cam3-h-l.webp", back: "/products/cam3-h-l-back-op.webp", box: [0, 54.5, 31.79, 27.78], lens: [172, 142] },
+] as const;
+const PASS = 6; // seconds for one walk across the scene
+const X_MIN = 70, X_MAX = 430; // where the person enters / leaves
 
 const TrackCard = () => {
   const ref = useRef<HTMLElement>(null);
-  const headSet = useRef<(deg: number) => void>();
-  const bindHead = useRef((fn: (deg: number) => void) => { headSet.current = fn; });
+  const setters = useRef<((deg: number) => void)[]>([]);
+  const binders = useRef(TR_HEADS.map((_, i) => (fn: (deg: number) => void) => { setters.current[i] = fn; }));
+  const hdRefs = useRef<(HTMLDivElement | null)[]>([]);
   const manRef = useRef<HTMLDivElement>(null);
   const coneRef = useRef<SVGPathElement>(null);
   const spotRef = useRef<SVGEllipseElement>(null);
   const angRef = useRef<HTMLElement>(null);
+  const nameRef = useRef<HTMLElement>(null);
   const [shown, setShown] = useState(false);
   const [onScreen, setOnScreen] = useState(false);
 
@@ -229,29 +236,48 @@ const TrackCard = () => {
     return () => io.disconnect();
   }, []);
 
-  // scene units 500 × 400. Centre lens (250, 163); the person walks along the road at y 330 (feet).
-  const OX = 250, OY = 163, FY = 352, AMP = 190;
+  // the person walks along the road, feet at y 352
+  const FY = 352;
   useEffect(() => {
-    const draw = (t: number) => {
-      const ph = (t / 9) * Math.PI * 2;
-      const x = OX + AMP * Math.sin(ph);
-      const dir = Math.cos(ph) >= 0 ? 1 : -1;            // walking right or left
-      const ang = (Math.atan2(x - OX, FY - OY) * 180) / Math.PI;
-      // the centre head (3D cylinder) turns to face the person; its lens slides round the curve
-      headSet.current?.(ang * 1.25);
+    const cur = [0, 0, 0]; // current head angles (deg) — eased, like a real PTZ motor
+    let lastT = -1, lastActive = -1;
+    const draw = (t: number, snap = false) => {
+      const dt = lastT < 0 ? 0 : Math.min(0.1, t - lastT);
+      lastT = t;
+      const pass = Math.floor(t / PASS);
+      const u = (t % PASS) / PASS;
+      const active = pass % 3;                    // 0 centre, 1 right, 2 left
+      const dir = pass % 2 === 0 ? 1 : -1;        // walks right, then left, …
+      const x = dir > 0 ? X_MIN + (X_MAX - X_MIN) * u : X_MAX - (X_MAX - X_MIN) * u;
+      const k = snap ? 1 : Math.min(1, dt * 7);
+      TR_HEADS.forEach((h, i) => {
+        const [lx, ly] = h.lens;
+        const target = i === active ? ((Math.atan2(x - lx, FY - ly) * 180) / Math.PI) * 1.25 : 0;
+        cur[i] += (target - cur[i]) * k;
+        setters.current[i]?.(cur[i]);
+      });
+      if (active !== lastActive) {
+        lastActive = active;
+        hdRefs.current.forEach((el, i) => el?.classList.toggle("on", i === active));
+        if (nameRef.current) nameRef.current.textContent = TR_HEADS[active].name;
+      }
       if (manRef.current) {
         manRef.current.style.left = `${(x / 5).toFixed(2)}%`;
         manRef.current.style.setProperty("--dir", String(dir));
       }
+      // the beam leaves the active lens in the direction the head really points (it lags while the motor turns)
+      const [lx, ly] = TR_HEADS[active].lens;
+      const ang = cur[active] / 1.25;
+      const bx = lx + Math.tan((ang * Math.PI) / 180) * (FY - ly);
       if (coneRef.current) {
         const w = 34;
-        coneRef.current.setAttribute("d", `M${OX - 6} ${OY} L${(x - w).toFixed(1)} ${FY + 4} Q ${x.toFixed(1)} ${FY + 16} ${(x + w).toFixed(1)} ${FY + 4} L${OX + 6} ${OY} Z`);
+        coneRef.current.setAttribute("d", `M${lx - 6} ${ly} L${(bx - w).toFixed(1)} ${FY + 4} Q ${bx.toFixed(1)} ${FY + 16} ${(bx + w).toFixed(1)} ${FY + 4} L${lx + 6} ${ly} Z`);
       }
-      if (spotRef.current) spotRef.current.setAttribute("cx", x.toFixed(1));
+      if (spotRef.current) spotRef.current.setAttribute("cx", bx.toFixed(1));
       if (angRef.current) angRef.current.textContent = `${ang >= 0 ? "+" : "−"}${Math.abs(Math.round(ang))}°`;
     };
-    if (prefersReduced()) { draw(1.6); return; }
-    if (!shown || !onScreen) { draw(0); return; }
+    if (prefersReduced()) { draw(PASS * 0.75, true); return; }
+    if (!shown || !onScreen) { draw(0, true); return; }
     let raf = 0;
     const t0 = performance.now();
     const loop = (now: number) => { draw((now - t0) / 1000); raf = requestAnimationFrame(loop); };
@@ -279,21 +305,19 @@ const TrackCard = () => {
           <path d="M-20 272 L520 272 L520 380 L-20 380 Z" fill="url(#lxs-tr-road)" />
           <path d="M-20 272 L520 272 M-20 380 L520 380" stroke="rgba(255,255,255,0.22)" strokeWidth="2" />
           <path className="lxs-tr-dash" d="M-20 326 L520 326" stroke="rgba(251,191,36,0.6)" strokeWidth="3" strokeDasharray="16 14" />
-          {/* fixed view zones of the two side heads (they do not track) */}
-          <path className="lxs-tr-side" d="M168 131 L-20 262 Q 18 336 96 344 L177 133 Z" />
-          <path className="lxs-tr-side" d="M332 131 L520 262 Q 482 336 404 344 L323 133 Z" />
-          <text className="lxs-tr-zone" x="34" y="250">Stânga</text>
-          <text className="lxs-tr-zone" x="466" y="250" textAnchor="end">Dreapta</text>
-          {/* view cone from the rotating centre head + footprint on the road */}
+          {/* beam from the active head + its footprint on the road */}
           <path ref={coneRef} className="lxs-tr-cone" d="" />
-          <ellipse ref={spotRef} className="lxs-tr-spot" cx={OX} cy={FY + 4} rx="40" ry="10" />
+          <ellipse ref={spotRef} className="lxs-tr-spot" cx={250} cy={FY + 4} rx="40" ry="10" />
         </svg>
 
         <div className="lxs-tr-cam">
+          {TR_HEADS.map((h, i) => (
+            <div key={h.k} ref={(el) => { hdRefs.current[i] = el; }} className={"head" + (i === 0 ? " on" : "")}
+              style={{ left: h.box[0] + "%", top: h.box[1] + "%", width: h.box[2] + "%", height: h.box[3] + "%" }}>
+              <HeadCyl front={h.src.replace(".webp", "-front-op.webp")} back={h.back} mask={h.src} bind={binders.current[i]} />
+            </div>
+          ))}
           <img className="body" src={CAM_BODY} alt="" decoding="async" draggable={false} />
-          <div className="head">
-            <HeadCyl front={HEAD_FRONT} back={HEAD_BACK} mask={HEAD_MASK} bind={bindHead.current} />
-          </div>
         </div>
 
         <div ref={manRef} className="lxs-tr-man" aria-hidden="true">
@@ -301,12 +325,13 @@ const TrackCard = () => {
           <span className="lxs-tr-box"><b>Persoană</b></span>
         </div>
 
-        <span className="lxs-tr-read" aria-hidden="true"><i />PAN <b ref={angRef}>0°</b></span>
+        <span className="lxs-tr-read" aria-hidden="true"><i /><em ref={nameRef}>Centru</em> · PAN <b ref={angRef}>0°</b></span>
+        <span className="lxs-tr-badge">3 camere rotative cu motor</span>
       </div>
       <div className="lxs-txt">
         <div className="lxs-eyebrow">Urmărire automată</div>
         <h3>Camera îl urmărește singură</h3>
-        <p>Când apare o persoană, capul din mijloc se întoarce după ea și o ține în cadru. Capetele laterale supraveghează în continuare stânga și dreapta.</p>
+        <p>Toate cele 3 capete se rotesc cu motor. Capul din mijloc urmărește automat persoana, iar capetele laterale le rotiți din telefon spre orice zonă.</p>
       </div>
     </article>
   );
