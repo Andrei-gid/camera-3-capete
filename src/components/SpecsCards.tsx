@@ -241,7 +241,8 @@ const TrackCard = () => {
   useEffect(() => {
     const cur = [0, 0, 0]; // current head angles (deg) — eased, like a real PTZ motor
     let lastT = -1, lastActive = -1;
-    const draw = (t: number, snap = false) => {
+    const draw = (time: number, snap = false) => {
+      const t = Math.max(0, time); // the first rAF timestamp can be a hair before t0 → negative pass index
       const dt = lastT < 0 ? 0 : Math.min(0.1, t - lastT);
       lastT = t;
       const pass = Math.floor(t / PASS);
