@@ -4,6 +4,7 @@ import { handleAdmin, handleContent, handleMedia, json } from "./admin";
 import { handleOrder, type OrderEnv } from "./order";
 import { handleChat, type ChatEnv } from "./chat";
 import { handleTrack } from "./track";
+import { handleVideo } from "./video";
 
 type Env = OrderEnv &
   ChatEnv & {
@@ -19,6 +20,7 @@ export default {
       if (pathname.startsWith("/media/") && method === "GET") {
         return await handleMedia(pathname.slice("/media/".length), env);
       }
+      if (pathname.startsWith("/video/trei-capete-")) return await handleVideo(request, env.ASSETS);
       if (pathname === "/api/content" && method === "GET") return await handleContent(request, env);
       if (pathname === "/api/order" && method === "POST") return await handleOrder(request, env, ctx);
       if (pathname === "/api/chat" && method === "POST") return await handleChat(request, env);

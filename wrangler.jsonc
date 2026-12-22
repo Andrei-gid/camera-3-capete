@@ -8,7 +8,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/media/*"]
+    "run_worker_first": ["/api/*", "/media/*", "/video/trei-capete-*"]
   },
   // Site content, uploaded photos/videos and orders. No "id" on purpose:
   // wrangler creates the namespace on first deploy and keeps reusing it.
