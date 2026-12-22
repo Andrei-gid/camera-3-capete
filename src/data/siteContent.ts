@@ -283,7 +283,8 @@ export const DEFAULT_CONTENT: SiteContent = {
     ],
   },
   // 3-head camera with floodlights (the version sold on this site)
-  gallery: ["/products/cam3-front.webp", "/products/cam3-house.webp", "/products/cam3-rotation.webp", "/products/cam3-white.webp"],
+  // real photos of the camera (lamps on top); the device-ID sticker is blanked out on purpose
+  gallery: ["/products/cam3-real-cutie.webp", "/products/cam3-real-capete.webp", "/products/cam3-real-cap-lateral.webp", "/products/cam3-real-lampi.webp"],
   specs: [
     {
       icon: "Camera",
@@ -400,7 +401,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     moduleSubtitle: "Două obiective, lumini LED și infraroșu, rotire și urmărire automată.",
     video: "",
     deliveryImage: "",
-    carousel: [],
+    carousel: ["/products/cam3-front.webp", "/products/cam3-house.webp", "/products/cam3-rotation.webp", "/products/cam3-white.webp"],
   },
   deliveryCard: {
     title: "Verificarea obligatorie la primire garantează o tranzacție sigură.",
@@ -527,7 +528,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     pairing: {
       enabled: true,
       title: "Conectare ușoară și rapidă a telefonului la cameră prin Bluetooth",
-      cameraImage: "",
+      cameraImage: "/products/cam3-front.webp",
       link: "bluetooth",
       appName: "V380 Pro",
     },
