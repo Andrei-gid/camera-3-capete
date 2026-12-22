@@ -270,16 +270,7 @@ export const DEFAULT_CONTENT: SiteContent = {
         detail:
           "Bloc de alimentare cu acumulator integrat. Protejează camera de variațiile de tensiune și asigură funcționarea autonomă: la o pană de curent, camera continuă să funcționeze de la acumulator până la 4 ore.",
       },
-      {
-        id: "cable",
-        title: "Cablu cu conectori 2 în 1, 20 m",
-        text: "Internet + alimentare într-un singur cablu.",
-        price: 100,
-        oldPrice: null,
-        image: "/effects/addon-cable.webp",
-        detail:
-          "Cablu 2 în 1, lungime 20 m: prin el trec două semnale — internetul de la router și alimentarea camerei. Un singur cablu în loc de două.",
-      },
+      // "cable" (Cablu cu conectori 2 în 1, 20 m, 100 lei) removed 2026-12-22: out of stock; see git history to restore
     ],
   },
   // 3-head camera with floodlights (the version sold on this site)
