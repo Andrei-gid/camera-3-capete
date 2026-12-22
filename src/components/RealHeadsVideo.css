@@ -1,0 +1,41 @@
+/* Real 3-head video with voice-over — design carried over from the sellex.ro video block */
+.rhv { --a: #ffb627; --a2: #ffd36b; --c: #5ee7ff; color: #fff; max-width: 760px; margin: 0 auto; padding: 34px 14px 30px; box-sizing: border-box;
+  font-family: "Inter", system-ui, sans-serif; }
+.rhv-eyebrow { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.16em; color: #ff9b93; text-align: center; }
+.rhv-rec, .rhv-badge i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff4a3a; box-shadow: 0 0 10px #ff4a3a; animation: rhv-blink 1.6s infinite; }
+.rhv-h { margin: 12px 0 8px; font-size: clamp(17px, 5.3vw, 24px); line-height: 1.2; font-weight: 900; letter-spacing: 0; text-transform: uppercase; text-align: center;
+  background: linear-gradient(180deg, #ffe39a, var(--a) 55%, #ff8a1f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.rhv-sub { margin: 0 auto 18px; max-width: 36ch; text-align: center; font-size: 16px; line-height: 1.5; color: rgba(255, 255, 255, 0.85); }
+.rhv-card { border-radius: 24px; overflow: hidden; background: linear-gradient(160deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 22px 50px -20px rgba(0, 0, 0, 0.8); }
+.rhv-player { position: relative; aspect-ratio: 16 / 9; background: #000; overflow: hidden; }
+.rhv-player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.rhv-player::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.3), transparent 26%, transparent 64%, rgba(5, 10, 45, 0.88)); }
+.rhv-player > :not(video) { z-index: 2; }
+.rhv-badge { position: absolute; left: 10px; top: 10px; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); }
+.rhv-snd { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(0, 0, 0, 0.6); border: 1px solid rgba(255, 255, 255, 0.25); }
+.rhv-snd svg, .rhv-listen svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rhv-snd { color: #fff; }
+.rhv-caption { position: absolute; left: 14px; right: 14px; bottom: 13px; font-size: 16px; line-height: 1.25; font-weight: 800; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+  pointer-events: none; animation: rhv-up 0.4s ease both; }
+.rhv-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 255, 255, 0.15); }
+.rhv-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--a), #fff); transition: width 0.25s linear; }
+.rhv-listen { display: flex; align-items: center; justify-content: center; gap: 10px; width: calc(100% - 24px); min-height: 50px; margin: 12px 12px 0; padding: 0 16px; border-radius: 16px; cursor: pointer;
+  font: 800 16px "Inter", system-ui, sans-serif; color: var(--c); background: rgba(8, 14, 58, 0.75); border: 1.5px solid rgba(94, 231, 255, 0.6); box-shadow: 0 0 22px rgba(94, 231, 255, 0.18); }
+.rhv-listen em { font-style: normal; font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, 0.7); }
+.rhv-chaps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px; }
+.rhv-chap { padding: 0; border: 0; background: none; color: inherit; text-align: center; cursor: pointer; opacity: 0.72; transition: opacity 0.3s; }
+.rhv-th { display: block; position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.15); transition: border-color 0.3s, box-shadow 0.3s; }
+.rhv-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rhv-th em { position: absolute; right: 4px; bottom: 4px; padding: 2px 5px; border-radius: 6px; font: 700 10px "Inter", sans-serif; background: rgba(0, 0, 0, 0.7); }
+.rhv-cl { display: block; margin-top: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; }
+.rhv-chap.is-on { opacity: 1; }
+.rhv-chap.is-on .rhv-th { border-color: var(--a); box-shadow: 0 0 16px -2px var(--a); }
+.rhv-cta { margin: 18px auto 0; max-width: 560px; }
+@keyframes rhv-blink { 50% { opacity: 0.35; } }
+@keyframes rhv-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (min-width: 640px) { .rhv { padding: 48px 16px 40px; } .rhv-h { font-size: 34px; } .rhv-sub { font-size: 18px; } .rhv-caption { font-size: 22px; left: 20px; bottom: 18px; } .rhv-cl { font-size: 14px; } .rhv-chaps { gap: 12px; } }
+@media (prefers-reduced-motion: reduce) { .rhv-rec, .rhv-badge i, .rhv-caption { animation: none; } }

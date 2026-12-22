@@ -4,6 +4,7 @@ import LandingHeroConfigurator from "@/components/LandingHeroConfigurator";
 import HeroSubNav from "@/components/HeroSubNav";
 import { SpecsCards, SafeSection } from "@/components/SpecsCards";
 import DualViewCompare from "@/components/DualView";
+import RealHeadsVideo from "@/components/RealHeadsVideo";
 import ZoomTestVideo from "@/components/ZoomTestVideo";
 import InteractiveInfographicSection from "@/components/InteractiveInfographicSection";
 import TrustFeaturesGrid from "@/components/TrustFeaturesGrid";
@@ -72,6 +73,11 @@ const Index = () => {
           {/* 3 motorised heads vs ordinary camera (only its lower head turns), driven from the phone — CSS 3D */}
           <SafeSection>
             <ThreeHeadsShowcase />
+          </SafeSection>
+
+          {/* Real footage of the 3 heads moving, with a Romanian voice-over */}
+          <SafeSection>
+            <RealHeadsVideo />
           </SafeSection>
 
           {/* Liquid Focus Carousel — mobile only, immediately after specs */}
