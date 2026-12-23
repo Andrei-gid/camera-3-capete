@@ -1,4 +1,4 @@
-import { PROMO, promoFor } from "./promo";
+import { PROMO, promoActive, promoFor } from "./promo";
 // Everything the admin panel can change lives in this one structure.
 // DEFAULT_CONTENT is what the site shows until something is saved in /admin;
 // a saved section always replaces the default section of the same name.
@@ -228,13 +228,13 @@ export const DEFAULT_CONTENT: SiteContent = {
   product: {
     title: "Cameră de Supraveghere cu 3 Obiective",
     subtitle: "3 Zone de Control • Rotire PTZ • IP66",
-    price: 800,
-    oldPrice: null,
+    price: 750,
+    oldPrice: 800, // price until 23 December 2026
     sellerLine: "Vândut de INVEST GLOBO TECH S.R.L. • Plată la livrare",
     packages: [
-      { qty: 1, price: 800, label: "1 cameră", badge: "", featured: false, discount: 0 },
-      { qty: 2, price: 1440, label: "2 camere", badge: "-10%", featured: false, discount: 10 },
-      { qty: 3, price: 2040, label: "3 camere", badge: "-15%", featured: false, discount: 15 },
+      { qty: 1, price: 750, label: "1 cameră", badge: "", featured: false, discount: 0 },
+      { qty: 2, price: 1350, label: "2 camere", badge: "-10%", featured: false, discount: 10 },
+      { qty: 3, price: 1910, label: "3 camere", badge: "-15%", featured: false, discount: 15 },
     ],
   },
   delivery: {
@@ -425,7 +425,7 @@ export const DEFAULT_CONTENT: SiteContent = {
     faq: [
       {
         q: "Cât costă? Ce oferte aveți?",
-        a: "{oferte}\n{accesorii}\nLivrarea se achită separat, conform tarifului curierului. Plata se face la livrare.",
+        a: "{oferte}\n{cadou}\n{accesorii}\nLivrarea se achită separat, conform tarifului curierului. Plata se face la livrare.",
         keywords: "cost, preț, pret, ofertă, oferta, reducere, lei, pachet, 1+1, două, doua",
       },
       {
@@ -460,7 +460,7 @@ export const DEFAULT_CONTENT: SiteContent = {
       },
       {
         q: "Am nevoie de card de memorie?",
-        a: "Cardul microSD păstrează înregistrările direct în cameră. Îl puteți adăuga la comandă, la preț special.\n{accesorii}",
+        a: "Cardul microSD păstrează înregistrările direct în cameră. \n{cadou}",
         keywords: "card, memorie, microsd, sd, înregistrare, inregistrare, cadou, stocare",
       },
     ],
@@ -572,8 +572,9 @@ export const getPackages = (c: SiteContent): Package[] => {
 
 const clampPct = (d: number) => Math.min(90, Math.max(0, d || 0));
 
-/** Amount after a percent discount, rounded to whole lei. */
-export const discounted = (amount: number, pct: number) => Math.round(amount * (1 - clampPct(pct) / 100));
+/** Amount after a percent discount, rounded down to a multiple of 10 lei (1912.5 → 1910). */
+export const discounted = (amount: number, pct: number) =>
+  clampPct(pct) > 0 ? Math.floor((amount * (100 - clampPct(pct))) / 1000) * 10 : amount;
 
 /** Percent the package takes off the cameras (accessories and delivery are never discounted). */
 export const orderDiscountPct = (p: Package, unitPrice: number) =>
@@ -582,6 +583,10 @@ export const orderDiscountPct = (p: Package, unitPrice: number) =>
 /** Accessories that are switched on and valid. */
 export const getAddons = (c: SiteContent): Addon[] =>
   c.addons?.enabled ? (c.addons.items ?? []).filter((a) => a && a.id && a.title.trim() && a.price > 0) : [];
+
+/** The accessory given for free with every camera while the promo runs, or null. */
+export const promoGift = (c: SiteContent): Addon | null =>
+  promoActive() ? getAddons(c).find((a) => a.id === PROMO.giftAddonId) ?? null : null;
 
 export interface OrderSummary {
   cameras: number; // full price of the cameras (unit × qty)
@@ -683,8 +688,9 @@ export const fillAssistantVars = (text: string, c: SiteContent) => {
           })
           .join("\n")
       : `Prețul este ${unit} lei.`;
-  const gift = c.gift.enabled && c.gift.title ? `Cadou: ${c.gift.title} pentru fiecare cameră comandată, gratuit.` : "";
-  const extras = getAddons(c);
+  const giftTitle = promoGift(c)?.title ?? (c.gift.enabled ? c.gift.title : "");
+  const gift = giftTitle ? `Cadou: ${giftTitle} pentru fiecare cameră comandată, gratuit.` : "";
+  const extras = getAddons(c).filter((a) => a.id !== promoGift(c)?.id);
   const addonsText = extras.length
     ? `Accesorii opționale la comandă: ${extras.map((a) => `${a.title} — ${a.price} lei`).join("; ")}.` +
       (packs.some((p) => packageDiscount(p, unit) > 0) ? " Reducerea pentru 2 sau 3 camere se aplică doar camerelor; accesoriile și livrarea au preț fix." : "")

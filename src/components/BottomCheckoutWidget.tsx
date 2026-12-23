@@ -11,7 +11,7 @@ import { PackageTiles, usePackages } from "@/components/OfferConfigurator";
 import { AddonsPicker, DeliveryPicker, OrderTotals, orderItems } from "@/components/AddonsPicker";
 import { deliveryLabel, orderSummary, type DeliveryMethod } from "@/data/siteContent";
 import BigOrderButton from "@/components/BigOrderButton";
-import { PromoStrip } from "@/components/PromoPopup";
+import { GiftOrderCard } from "@/components/PromoPopup";
 
 
 
@@ -141,7 +141,7 @@ export const BottomCheckoutWidget = () => {
             </div>
           )}
 
-          <PromoStrip qty={pkg.qty} className="mb-5" />
+          <GiftOrderCard qty={pkg.qty} />
           <AddonsPicker qty={pkg.qty} chosen={chosen} onChange={setChosen} />
           <DeliveryPicker value={method} onChange={setMethod} qty={pkg.qty} />
 

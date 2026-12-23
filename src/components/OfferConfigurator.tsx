@@ -4,9 +4,8 @@ import { useContent } from "@/hooks/useContent";
 import { useReducedMotion } from "@/hooks/useScrollFx";
 import { DEFAULT_CUTOUT } from "@/components/effects/ProductRender";
 import { useGift, giftItem } from "@/components/GiftPromo";
-import { defaultPackage, getPackages, packageDiscount, type Package } from "@/data/siteContent";
+import { defaultPackage, getPackages, packageDiscount, promoGift, type Package } from "@/data/siteContent";
 import type { OrderItem } from "@/lib/order";
-import { PROMO, promoFor } from "@/data/promo";
 
 // Interactive "how many cameras?" offer: quantity tiles + a stage where the
 // chosen package pops in (N cameras + N microSD cards, price counter, saving).
@@ -118,11 +117,12 @@ const OFFER_PHOTO_1 = "/products/cam3-offer-1.webp";
 /** Where the chosen package pops in. Re-mounts (re-animates) on every change. */
 export const OfferStage = ({ pkg, unit }: { pkg: Package; unit: number }) => {
   const c = useContent();
-  const gift = useGift();
+  const gift = useGift() ?? promoGift(c);
   const reduced = useReducedMotion();
   const cam = c.media.specsImage || DEFAULT_CUTOUT;
   const price = useAnimatedNumber(pkg.price);
-  const full = unit * pkg.qty;
+  // crossed-out price: before the quantity discount, or the old price for one camera
+  const full = pkg.qty === 1 ? Math.max(unit, c.product.oldPrice ?? 0) : unit * pkg.qty;
   const off = packageDiscount(pkg, unit);
   const shown = Math.min(4, pkg.qty);
 
@@ -245,19 +245,12 @@ export const OfferStage = ({ pkg, unit }: { pkg: Package; unit: number }) => {
             </p>
           </div>
           <div className="text-right">
-            {off > 0 && <s className="block text-sm text-white/40">{full} lei</s>}
+            {full > pkg.price && <s className="block text-sm text-white/40">{full} lei</s>}
             {pkg.qty > 1 && <p className="text-[13px] text-white/60">{Math.round(pkg.price / pkg.qty)} lei / cameră</p>}
-            {off > 0 && <p className="text-sm font-bold text-emerald-300">Economisiți {full - pkg.price} lei</p>}
+            {full > pkg.price && <p className="text-sm font-bold text-emerald-300">Economisiți {full - pkg.price} lei</p>}
           </div>
         </div>
-        {promoFor(pkg.qty) ? (
-          <p className="mt-2 flex items-center gap-2 rounded-xl bg-emerald-400/10 border border-emerald-300/35 px-2.5 py-1.5 text-[12px] text-white">
-            <Gift className="w-4 h-4 shrink-0 text-emerald-300" />
-            <span>
-              Promoție {PROMO.datesLabel}: <b className="text-emerald-200">{pkg.qty > 1 ? `${pkg.qty}× ` : ""}card microSD 64 GB cadou</b> + <b className="text-emerald-200">livrare gratuită</b>
-            </span>
-          </p>
-        ) : !c.delivery.free && c.delivery.note && (
+        {!c.delivery.free && c.delivery.note && (
           <p className="mt-2 text-[13px] leading-snug text-white/65">{c.delivery.note}</p>
         )}
         {gift && (

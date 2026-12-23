@@ -4,7 +4,7 @@
 // Secret: GEMINI_API_KEY. Optional: GEMINI_MODEL.
 
 import { type AdminEnv, json, getContent } from "./admin";
-import { mergeContent, formatPhone, getPackages, getAddons, packageDiscount, fillAssistantVars, type SiteContent } from "../src/data/siteContent";
+import { mergeContent, formatPhone, getPackages, getAddons, packageDiscount, promoGift, fillAssistantVars, type SiteContent } from "../src/data/siteContent";
 
 export interface ChatEnv extends AdminEnv {
   GEMINI_API_KEY?: string;
@@ -23,9 +23,11 @@ const buildPrompt = (c: SiteContent) => {
   const oldPrice = c.product.oldPrice ? ` (preț vechi ${c.product.oldPrice} lei)` : "";
   const packList = getPackages(c).filter((p) => p.qty > 1);
   const packs = packList.length ? ` Oferte la cantitate: ${packList.map((p) => `${p.label} (${p.qty} camere) — ${p.price} lei${packageDiscount(p, c.product.price) ? ` (-${packageDiscount(p, c.product.price)}% la camere; accesoriile și livrarea nu au reducere)` : ""}`).join("; ")}.` : "";
-  const extras = getAddons(c);
+  const freeCard = promoGift(c);
+  const extras = getAddons(c).filter((a) => a.id !== freeCard?.id);
   const addons = extras.length ? ` Accesorii opționale (se adaugă câte unul pentru fiecare cameră): ${extras.map((a) => `${a.title} — ${a.price} lei`).join("; ")}.` : "";
-  const gift = c.gift?.enabled && c.gift.title ? ` Cadou: ${c.gift.title} gratuit pentru fiecare cameră comandată.` : "";
+  const giftTitle = freeCard?.title ?? (c.gift?.enabled ? c.gift.title : "");
+  const gift = giftTitle ? ` Cadou: ${giftTitle} gratuit pentru fiecare cameră comandată.` : "";
   const contact = c.contact.phone ? `Telefon: ${formatPhone(c.contact.phone)}.` : "";
   return `Ești asistentul virtual al magazinului. Răspunzi DOAR în limba română, politicos, scurt (maxim 4-5 propoziții) și cu ton profesionist.
 Produsul vândut: ${c.product.title} — ${c.product.subtitle}.

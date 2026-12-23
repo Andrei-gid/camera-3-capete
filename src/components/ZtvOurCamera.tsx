@@ -1,3 +1,4 @@
+import { useCameraProduct } from "@/hooks/useCameraProduct";
 import { useEffect, useRef, useState } from "react";
 import HeadCyl from "@/components/HeadCyl";
 
@@ -68,6 +69,7 @@ const ZtvOurCamera = ({ active }: { active: boolean }) => {
     return () => cancelAnimationFrame(raf);
   }, [active]);
 
+  const { price } = useCameraProduct();
   const on = (i: number) => phase === i || phase === 3;
 
   return (
@@ -83,7 +85,7 @@ const ZtvOurCamera = ({ active }: { active: boolean }) => {
           ))}
           <img className="ztv-our-body" src={BODY} alt="" decoding="async" draggable={false} />
         </div>
-        <span className="ztv-our-price"><b>800</b>lei</span>
+        <span className="ztv-our-price"><b>{price}</b>lei</span>
         <span className="ztv-our-tag">3 capete</span>
       </div>
 

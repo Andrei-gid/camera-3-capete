@@ -17,7 +17,7 @@ export const orderItems = (title: string, p: Package, s: OrderSummary): OrderIte
   { name: p.qty > 1 ? `${title} — ${p.label}` : title, quantity: p.qty, price: Math.round((s.cameras / p.qty) * 100) / 100 },
   ...s.addons.map((a) =>
     a.free
-      ? { name: `🎁 CADOU (promoție ${PROMO.datesLabel}): ${a.addon.title}`, quantity: a.quantity, price: 0 }
+      ? { name: `🎁 CADOU${PROMO.datesLabel ? ` (promoție ${PROMO.datesLabel})` : ""}: ${a.addon.title}`, quantity: a.quantity, price: 0 }
       : { name: a.addon.title, quantity: a.quantity, price: a.addon.price },
   ),
 ];
@@ -32,7 +32,8 @@ export const AddonsPicker = ({
   onChange: (ids: string[]) => void;
 }) => {
   const c = useContent();
-  const list = getAddons(c);
+  // the free promo accessory is shown separately (GiftOrderCard), it is not a choice
+  const list = getAddons(c).filter((a) => !(promoFor(qty) && a.id === PROMO.giftAddonId));
   const [open, setOpen] = useState<Addon | null>(null);
   if (!list.length) return null;
   const set = (id: string, on: boolean) => onChange(on ? [...chosen.filter((x) => x !== id), id] : chosen.filter((x) => x !== id));
@@ -148,7 +149,7 @@ export const OrderTotals = ({ pkg, s }: { pkg: Package; s: OrderSummary }) => {
       </div>
       {s.addons.map((a) => (
         <div key={a.addon.id} className={row}>
-          <span className={`min-w-0 truncate ${a.free ? "inline-flex items-center gap-1.5 text-emerald-300" : "text-white/75"}`}>
+          <span className={`min-w-0 leading-snug ${a.free ? "inline-flex items-center gap-1.5 text-emerald-300" : "text-white/75"}`}>
             {a.free && <Gift className="w-4 h-4 shrink-0" />}
             {a.addon.title}
             {a.quantity > 1 ? ` × ${a.quantity}` : ""}

@@ -8,7 +8,7 @@ import { useCameraProduct } from "@/hooks/useCameraProduct";
 import { toast } from "sonner";
 import { GiftBundle, GiftSummaryRow, useGift, giftItem } from "@/components/GiftPromo";
 import { usePackages } from "@/components/OfferConfigurator";
-import { PromoStrip } from "@/components/PromoPopup";
+import { GiftOrderCard } from "@/components/PromoPopup";
 import { AddonsPicker, DeliveryPicker, OrderTotals, orderItems } from "@/components/AddonsPicker";
 import { useContent } from "@/hooks/useContent";
 import { deliveryLabel, orderSummary, type DeliveryMethod } from "@/data/siteContent";
@@ -165,7 +165,7 @@ const OrderPage = () => {
           </div>
         )}
 
-        <PromoStrip qty={quantity} className="mb-5" />
+        <GiftOrderCard qty={quantity} />
         <AddonsPicker qty={quantity} chosen={chosen} onChange={setChosen} />
         <DeliveryPicker value={method} onChange={setMethod} qty={pkg.qty} />
 

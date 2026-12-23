@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Gift, ShieldCheck, Truck, Wallet, X } from "lucide-react";
+import { ArrowRight, Gift, Truck, Wallet, X } from "lucide-react";
 import { useContent } from "@/hooks/useContent";
-import { getAddons, deliveryFee, getPackages, packageDiscount } from "@/data/siteContent";
+import { getAddons, deliveryFee } from "@/data/siteContent";
 import { PROMO, promoActive, promoFor, promoPreview } from "@/data/promo";
 import { DEFAULT_CUTOUT } from "@/components/effects/ProductRender";
 import { trackCustom } from "@/lib/metaPixel";
 import "./PromoPopup.css";
 
-// Limited-time offer pop-up (see data/promo.ts).
-// Shown on every visit (once per visit), after the visitor has spent PROMO.popupDelayMs
-// on the page with the tab visible, and never while they are typing in a form.
+// "Free microSD card" offer pop-up (see data/promo.ts).
+// Shown once per visit: after PROMO.popupDelayMs on the page or at PROMO.popupScroll of the page,
+// never while the visitor is typing or the order form is on screen.
 // The button opens the checkout page with 1 camera selected; the promo is applied
-// there automatically (free microSD per camera + free courier), for any quantity.
+// there automatically (free microSD per camera), for any quantity.
 
 // Once per visit: a new tab / new visit shows it again; moving between pages of the same visit does not.
 const SEEN_KEY = `luxcam_promo_seen_${PROMO.id}`;
@@ -38,28 +38,23 @@ const isTyping = () => {
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
 };
 
-/** Days / hours / minutes / seconds left until `end`, ticking every second. */
-export const useCountdown = (end: number) => {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  const left = Math.max(0, end - now);
-  const s = Math.floor(left / 1000);
-  return { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600), m: Math.floor((s % 3600) / 60), s: s % 60, left };
+/** The order form is on screen: the visitor is already ordering, do not interrupt. */
+const formOnScreen = () => {
+  const r = document.getElementById("comanda")?.getBoundingClientRect();
+  return !!r && r.top < window.innerHeight * 0.8 && r.bottom > 0;
 };
-
-const pad = (n: number) => String(n).padStart(2, "0");
+const scrolledShare = () => window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
 
 /** Values of the offer for 1 camera, taken from the live content. */
 const usePromoNumbers = () => {
   const c = useContent();
   const card = getAddons(c).find((a) => a.id === PROMO.giftAddonId);
-  const courier = PROMO.freeDelivery ? deliveryFee(c, "courier") : 0;
+  const fee = PROMO.freeDelivery ? 0 : deliveryFee(c, "courier");
   const price = c.product.price;
+  const oldPrice = Math.max(price, c.product.oldPrice ?? 0);
   const cardValue = card?.price ?? 0;
-  return { price, card, cardValue, courier, full: price + cardValue + courier, saved: cardValue + courier };
+  const full = oldPrice + cardValue;
+  return { price, oldPrice, card, cardValue, fee, full, saved: full - price };
 };
 
 export const PromoPopup = () => {
@@ -70,7 +65,6 @@ export const PromoPopup = () => {
   const [leaving, setLeaving] = useState(false);
   const ctaRef = useRef<HTMLButtonElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
-  const cd = useCountdown(PROMO.end);
   const preview = promoPreview();
 
   // timer: counts only while the tab is visible; waits if the visitor is typing
@@ -85,7 +79,7 @@ export const PromoPopup = () => {
       const now = performance.now();
       if (document.visibilityState === "visible") spent += now - last;
       last = now;
-      if (spent >= need && !isTyping()) {
+      if ((spent >= need || (!preview && scrolledShare() >= PROMO.popupScroll)) && !isTyping() && !formOnScreen()) {
         window.clearInterval(t);
         lastFocus.current = document.activeElement as HTMLElement | null;
         setOpen(true);
@@ -131,89 +125,45 @@ export const PromoPopup = () => {
     window.scrollTo(0, 0);
   };
 
-  if (!open || cd.left <= 0) return null;
+  if (!open || !n.card) return null;
   const cam = c.media.specsImage || DEFAULT_CUTOUT;
 
   return createPortal(
     <div className={`pp-root ${leaving ? "pp-out" : ""}`} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div className="pp-card" role="dialog" aria-modal="true" aria-labelledby="pp-title" aria-describedby="pp-desc">
-        <div className="pp-glow" aria-hidden />
         <button type="button" className="pp-x" onClick={close} aria-label="Închide">
           <X />
         </button>
 
-        <div className="pp-head">
-          <span className="pp-live">
-            <i />
-            Ofertă limitată
-          </span>
-        </div>
-        <p className="pp-week">
-          Doar această săptămână
-          <span>{PROMO.datesLabel}</span>
-        </p>
+        <p className="pp-gift-tag"><Gift /> Cadou la fiecare cameră</p>
 
-        {/* product stage */}
-        <div className="pp-stage" aria-hidden>
-          <span className="pp-ring pp-r1" />
-          <span className="pp-ring pp-r2" />
-          <span className="pp-ring pp-r3" />
-          <img className="pp-cam" src={cam} alt="" draggable={false} />
-          {n.card?.image && <img className="pp-sd" src={n.card.image} alt="" draggable={false} />}
-          <span className="pp-floor" />
+        {/* the free card in front, the camera behind it */}
+        <div className="pp-duo" aria-hidden>
+          <img className="pp-duo-cam" src={cam} alt="" draggable={false} />
+          <img className="pp-duo-sd" src={n.card.image} alt="" draggable={false} />
         </div>
 
         <h2 id="pp-title" className="pp-title">
-          Comandați acum —<br />
-          <span>2 cadouri incluse</span>
+          {n.card.title}
+          <br />
+          <span>CADOU</span>
         </h2>
-        <p id="pp-desc" className="pp-sub">
-          Camera cu 3 capete rotative · prețul rămâne {n.price} lei
-        </p>
+        <p id="pp-desc" className="pp-sub">Primiți gratuit un card la fiecare cameră comandată.</p>
 
-        <ul className="pp-perks">
-          {n.card && (
-            <li>
-              <span className="pp-ico">
-                <Gift />
-              </span>
-              <span className="pp-pt">
-                <b>{n.card.title}</b>
-                <small>
-                  <s>{n.cardValue} lei</s> <em>cadou</em>
-                </small>
-              </span>
-            </li>
-          )}
-          {n.courier > 0 && (
-            <li>
-              <span className="pp-ico">
-                <Truck />
-              </span>
-              <span className="pp-pt">
-                <b>Livrare expres la domiciliu</b>
-                <small>
-                  <s>{n.courier} lei</s> <em>gratuit</em>
-                </small>
-              </span>
-            </li>
-          )}
-        </ul>
-
-        {(() => {
-          const multi = getPackages(c).filter((p) => p.qty > 1);
-          const offs = multi.map((p) => packageDiscount(p, c.product.price)).filter((x) => x > 0);
-          return multi.length ? (
-            <p className="pp-note">
-              Cadourile sunt valabile și la {multi.map((p) => p.qty).join("–")} camere
-              {offs.length ? <> — plus reducere <b>{offs.map((x) => `−${x}%`).join(" / ")}</b></> : null}
-            </p>
-          ) : null;
-        })()}
+        <dl className="pp-sum">
+          <div>
+            <dt>Cameră cu 3 capete</dt>
+            <dd>{n.oldPrice > n.price && <s>{n.oldPrice} lei</s>} {n.price} lei</dd>
+          </div>
+          <div className="is-free">
+            <dt>{n.card.title}</dt>
+            <dd><s>{n.cardValue} lei</s> 0 lei</dd>
+          </div>
+        </dl>
 
         <div className="pp-price">
           <div>
-            <small>Prețul dvs.</small>
+            <small>Cameră + card</small>
             <b>
               {n.price}
               <span>lei</span>
@@ -226,8 +176,6 @@ export const PromoPopup = () => {
             </div>
           )}
         </div>
-
-        <WeekTimer cd={cd} />
 
         <button ref={ctaRef} type="button" className="pp-cta" onClick={order}>
           <span>Comandă acum</span>
@@ -243,9 +191,11 @@ export const PromoPopup = () => {
           <span>
             <Wallet /> Plată la livrare
           </span>
-          <span>
-            <ShieldCheck /> Verificare colet
-          </span>
+          {n.fee > 0 && (
+            <span>
+              <Truck /> Curier +{n.fee} lei
+            </span>
+          )}
         </div>
       </div>
     </div>,
@@ -253,77 +203,36 @@ export const PromoPopup = () => {
   );
 };
 
-/** The promo week as one cell per day (today highlighted) + hh:mm:ss left. */
-const WeekTimer = ({ cd }: { cd: ReturnType<typeof useCountdown> }) => {
-  const days = promoDays();
-  const today = days.findIndex((d) => d.today);
-  const left = days.length - Math.max(0, today);
+/** The free card shown large under the hero photo (never on top of it). */
+export const GiftHeroCard = () => {
+  const n = usePromoNumbers();
+  if (!promoActive() || !n.card) return null;
   return (
-    <div className="pp-timer" aria-label="Timp rămas până la sfârșitul ofertei">
-      <div className="pp-timer-top">
-        <small>{left > 1 ? `Mai sunt ${left} zile din ofertă` : "Ultima zi a ofertei!"}</small>
-        <span className="pp-clock">
-          {cd.d > 0 && (
-            <>
-              <b>{cd.d}</b>
-              <i>z</i>
-            </>
-          )}
-          <b>{pad(cd.h)}</b>
-          <i>:</i>
-          <b>{pad(cd.m)}</b>
-          <i>:</i>
-          <b key={cd.s} className="pp-sec">
-            {pad(cd.s)}
-          </b>
-        </span>
+    <div className="gh">
+      <img src={n.card.image} alt={n.card.title} draggable={false} />
+      <div>
+        <span className="gh-tag"><Gift /> Cadou</span>
+        <b>{n.card.title}</b>
+        <span className="gh-p"><s>{n.cardValue} lei</s> 0 lei</span>
+        <small>la fiecare cameră comandată</small>
       </div>
-      <ol className="pp-days">
-        {days.map((d, i) => (
-          <li key={d.n} className={i < today ? "pp-past" : d.today ? "pp-today" : ""}>
-            <small>{d.w}</small>
-            <b>{d.n}</b>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 };
 
-/** Calendar days of the promo in Chișinău time: weekday + day number, today flagged. */
-const promoDays = () => {
-  const fmt = (t: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("ro-RO", { timeZone: "Europe/Chisinau", ...o }).format(t);
-  const todayKey = fmt(Date.now(), { year: "numeric", month: "2-digit", day: "2-digit" });
-  const out: { n: string; w: string; today: boolean }[] = [];
-  for (let t = PROMO.start + 12 * 3600e3; t < PROMO.end; t += 24 * 3600e3) {
-    out.push({
-      n: fmt(t, { day: "numeric" }),
-      w: fmt(t, { weekday: "short" }).replace(".", "").slice(0, 3),
-      today: fmt(t, { year: "numeric", month: "2-digit", day: "2-digit" }) === todayKey,
-    });
-  }
-  return out;
-};
-
-/** One-line promo strip for the order forms and the hero (only for 1 camera while the promo runs). */
-export const PromoStrip = ({ qty, className = "" }: { qty: number; className?: string }) => {
+/** The free card at the top of the accessories in the order forms: always included, nothing to choose. */
+export const GiftOrderCard = ({ qty }: { qty: number }) => {
   const n = usePromoNumbers();
-  const cd = useCountdown(PROMO.end);
-  if (!promoFor(qty) || cd.left <= 0) return null;
-  const parts = [n.card ? `${qty > 1 ? `${qty}× ` : ""}${n.card.title} cadou` : "", n.courier > 0 ? "livrare gratuită" : ""].filter(Boolean);
-  if (!parts.length) return null;
+  if (!promoFor(qty) || !n.card) return null;
   return (
-    <div className={`pp-strip ${className}`}>
-      <span className="pp-strip-ico">
-        <Gift />
-      </span>
-      <span className="pp-strip-t">
-        <b>Promoția săptămânii · {PROMO.datesLabel}</b>
-        <small>
-          {parts.join(" + ")} · mai sunt {cd.d > 0 ? `${cd.d} z ` : ""}
-          {pad(cd.h)}:{pad(cd.m)}:{pad(cd.s)}
-        </small>
-      </span>
+    <div className="gh gh-order">
+      <img src={n.card.image} alt={n.card.title} draggable={false} />
+      <div>
+        <span className="gh-tag"><Gift /> Cadou inclus</span>
+        <b>{qty > 1 ? `${qty} × ` : ""}{n.card.title}</b>
+        <span className="gh-p"><s>{n.cardValue * qty} lei</s> 0 lei</span>
+        <small>{n.card.text}</small>
+      </div>
     </div>
   );
 };
